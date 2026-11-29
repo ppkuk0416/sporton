@@ -6,6 +6,7 @@
 | --- | --- | --- |
 | 해외 경기 | ESPN → 운영 점수 API. 장애 대비로 GitHub Actions가 `data/overseas/날짜.json`을 생성 | 화면은 API를 먼저 사용하고 실패 시 파일을 사용한다. 제공처의 이벤트 시각과 사이트가 확인한 시각은 다르다. |
 | 국내 경기 | 네이버 스포츠 → 운영 점수 API, 별도 `data/domestic/날짜.json` | 제공처 사용 가능성과 정확도를 보장받지 못했다. 실패 시 리그별 마지막 정상 시각을 유지하고 stale로 표시한다. |
+| 국내 경기 대체 (KBL·K리그1·K리그2) | 네이버 실패 시에만 KBL 공식(`api.kbl.or.kr/match/list`)·K리그 공식(`kleague.com/getScheduleList.do`) 일정 JSON. 피드에 `source`와 `fallback.errorCode`를 기록 | 일정·점수·상태만 있고 상세 기록은 없다(`detailAvailable: false`). 공식 응답은 1분 캐시로 빠른 반복 조회를 막는다. 팀 ID는 KBL 코드가 네이버와 같고 K리그는 `K05`→`05`로 명시 변환하며, 팀 목록 이름과 다르면 거부한다. 각 연맹의 데이터 이용 조건은 별도 확인이 필요하다. 요청 형식은 MIT 라이선스 k-skill `kbl-results`/`kleague-results` 0.2.0을 참고했고 패키지는 설치하지 않았다. |
 | 리그 순위 | 별도 `data/standings/리그.json` | 현재 축구 리그만 수집한다. 실패 시 이전 값과 원래 시각을 보존한다. |
 | AI 분석 (종료) | 공개 화면·API·예약 작업·배포 데이터에서 제외 | 오프라인 엔진 및 과거 기록만 보존한다. |
 | 사용자 댓글 | Firebase 미연결 | 방문자 댓글을 영속 저장하지 않는다. 경기 데이터와 별도 데이터베이스가 필요하다. |

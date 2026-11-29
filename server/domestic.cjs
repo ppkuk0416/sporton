@@ -1,6 +1,7 @@
 'use strict';
 const core = require('../sports-core.js');
 const {inspectFeed}=require('./team-data.cjs');
+const official=require('./official.cjs');
 const domestic = core.LEAGUES.filter(l => l.source === 'naver');
 const inflight = new Map();
 const cache = new Map();
@@ -8,6 +9,14 @@ function sourceUrl(league, from, to) {
     const url = new URL('https://api-gw.sports.naver.com/schedule/games');
     url.search = new URLSearchParams({ fields: 'basic', sectionId: league.section, categoryId: league.id, fromDate: from, toDate: to, size: '100' }).toString();
     return url;
+}
+// A short, non-sensitive reason so Actions logs show why a provider failed.
+function failureCode(error) {
+    const m = String(error?.message || ''), http = m.match(/(?:upstream|official) (\d{3})/);
+    if (http) return 'upstream-' + http[1];
+    if (error?.name === 'TimeoutError' || error?.name === 'AbortError') return 'timeout';
+    if (/형식|JSON|Invalid|제한/.test(m)) return 'invalid-payload';
+    return error?.name === 'TypeError' ? 'network' : 'source-error';
 }
 async function collect(from, to, fetcher = fetch) {
     if (!core.validDate(from) || !core.validDate(to) || to < from || (Date.parse(to) - Date.parse(from)) > 7 * 86400000) throw new Error('Invalid date range (max 8 days)');
@@ -26,7 +35,19 @@ async function collect(from, to, fetcher = fetch) {
             if(inspectFeed(feed,from,to).length)throw Error('Invalid domestic team or match data');
             return feed;
         } catch (error) {
-            return { leagueId: league.id, name: league.name, state: 'error', fetchedAt, matches: [], error: '데이터 공급 연결 실패' };
+            const errorCode = failureCode(error);
+            // KBL and K League fall back to the league's own schedule; the feed names that source.
+            if (official.OFFICIAL_LEAGUES.includes(league.id)) {
+                const at = new Date().toISOString();
+                try {
+                    const feed = { leagueId: league.id, name: league.name, state: 'ok', fetchedAt: at, matches: await official.collectOfficial(league.id, from, to, fetcher), source: official.SOURCES[league.id], fallback: { from: '네이버 스포츠', errorCode } };
+                    if (!inspectFeed(feed, from, to).length) return feed;
+                    return { leagueId: league.id, name: league.name, state: 'error', fetchedAt, matches: [], error: '데이터 공급 연결 실패', errorCodes: [errorCode, 'official-invalid-payload'] };
+                } catch (fallbackError) {
+                    return { leagueId: league.id, name: league.name, state: 'error', fetchedAt, matches: [], error: '데이터 공급 연결 실패', errorCodes: [errorCode, 'official-' + failureCode(fallbackError)] };
+                }
+            }
+            return { leagueId: league.id, name: league.name, state: 'error', fetchedAt, matches: [], error: '데이터 공급 연결 실패', errorCodes: [errorCode] };
         }
     }));
     return { version: 1, source: '네이버 스포츠', generatedAt: new Date().toISOString(), from, to, feeds };

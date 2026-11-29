@@ -455,7 +455,7 @@
             }
             const source = document.createElement('span'); source.className = 'score-row-meta';
             const league=document.createElement('span');league.className='score-row-league';league.textContent=C.LEAGUES.find(item=>item.id===m.leagueId)?.name||m.league;if(C.isMajor(m))league.append(majorBadge());
-            const quality=document.createElement('small');quality.textContent=FINAL.has(m.status)?(m.region==='kr'?'네이버 스포츠':'ESPN'):m.feedState !== 'ok'?'갱신 지연':m.mode === 'snapshot'?'수집본':m.region==='kr'?'네이버 스포츠':'ESPN';source.append(league,quality);
+            const quality=document.createElement('small');const provider=m.source||(m.region==='kr'?'네이버 스포츠':'ESPN');quality.textContent=FINAL.has(m.status)?provider:m.feedState !== 'ok'?'갱신 지연':m.mode === 'snapshot'?'수집본':provider;source.append(league,quality);
             detail.append(state, teams, source); detail.addEventListener('click', () => app.showGameDetail(row._match || m));
             row.append(star, detail); return row;
         }
@@ -534,7 +534,10 @@
         match:null, data:null, sequence:0, busy:false, lastRequestAt:0,
         async load() {
             if (!this.match || this.busy) return;
-            const token=this.sequence, match=this.match;this.busy=true;this.lastRequestAt=Date.now();
+            const token=this.sequence, match=this.match;this.lastRequestAt=Date.now();
+            // Official fallback schedules carry scores only; there is no detail record to request.
+            if(match.detailAvailable===false){this.data={state:'ok',match,periods:null,events:[],stats:[],players:[],fetchedAt:match.fetchedAt,limited:true};if(app.currentView==='gameDetail')this.render();return;}
+            this.busy=true;
             try {
                 const data=await json((config.domesticApiBase||'').replace(/\/$/,'')+'/api/detail?league='+encodeURIComponent(match.leagueId)+'&id='+encodeURIComponent(match.providerId||match.id));
                 if(token!==this.sequence)return;
@@ -566,7 +569,9 @@
             if(C.safeUrl(m.sourceUrl)){const a=el('a','제공처 경기 페이지 ↗');a.href=m.sourceUrl;a.target='_blank';a.rel='noopener noreferrer';actions.append(a);}box.append(actions);
             box.append(el('p',m.time||C.LABELS[m.status]));
             const state=C.feedState({...data,mode:'poll',matches:[m]});this.renderedState=state;
-            box.append(el('p','제공: '+(m.region==='kr'?'네이버 스포츠':'ESPN')+' · 마지막 수집 '+(data.fetchedAt?clock(data.fetchedAt):'확인 중')+' · '+(FINAL.has(m.status)?'최종 결과':(m.status==='live'?'5초':'10초')+'마다 확인')));
+            if(data.limited)box.append(el('p',(m.source||'공식 일정')+' 자료로 표시 중입니다. 기본 일정과 점수만 제공되며, 득점·선수 기록은 네이버 스포츠 연결이 복구되면 표시됩니다.','score-warning'));
+            if(m.venue||m.round)box.append(el('p',[m.round&&m.round+'라운드',m.venue].filter(Boolean).join(' · ')));
+            box.append(el('p','제공: '+(m.source||(m.region==='kr'?'네이버 스포츠':'ESPN'))+' · 마지막 수집 '+(data.fetchedAt?clock(data.fetchedAt):'확인 중')+' · '+(FINAL.has(m.status)?'최종 결과':(m.status==='live'?'5초':'10초')+'마다 확인')));
             if(state!=='ok'&&this.data&&!FINAL.has(m.status))box.append(el('p','연결이 지연되어 마지막 기록을 표시합니다. 아래 점수는 현재 점수와 다를 수 있습니다.','score-warning'));
             if(!this.data)box.append(el('p','상세 기록을 불러오고 있습니다.'));
             if(data.periods){

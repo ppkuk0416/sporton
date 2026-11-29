@@ -53,6 +53,8 @@ async function main() {
     await sync(path.resolve(__dirname,'../data'));
     console.log('ESPN games: '+[...feedsByDate.values()].flat().reduce((n,f)=>n+f.matches.length,0));
     const failures = payload.feeds.filter(f => f.state === 'error').map(f => f.name);
+    const reasons = Object.fromEntries(payload.feeds.filter(f => f.errorCodes || f.fallback).map(f => [f.leagueId, f.fallback ? 'fallback:' + f.source + ' (' + f.fallback.errorCode + ')' : f.errorCodes.join(',')]));
+    console.log('Domestic provider status: ' + JSON.stringify(reasons));
     console.log(JSON.stringify({ from: dates[0], to: dates.at(-1), games: payload.feeds.reduce((n, f) => n + f.matches.length, 0), failures }));
     // Controlled partial failure: the workflow can publish successful overseas
     // data first and still report the domestic outage as a failed run.
