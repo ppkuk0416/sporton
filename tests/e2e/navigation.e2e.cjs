@@ -65,6 +65,38 @@ const server = require('../../server/server.cjs');
         assert.doesNotMatch(page.url(), /match=/);
     });
 
+    // Production failure modes for live clocks: a visitor PC clock that is off, and a domestic API
+    // that answers 502 after ~9s. Live overseas matches must still read as live.
+    const liveScenario = async (page, skewMs) => {
+        const fs = require('node:fs'), api = 'https://sporton-live-api.parkbeomkuk.chatgpt.site';
+        const day = fs.readdirSync('data/overseas').filter(f => /^\d{4}-\d{2}-\d{2}\.json$/.test(f)).sort().find(f => JSON.parse(fs.readFileSync('data/overseas/' + f, 'utf8')).feeds.some(feed => feed.matches.length)).slice(0, 10);
+        const snapshot = JSON.parse(fs.readFileSync('data/overseas/' + day + '.json', 'utf8'));
+        const liveFeed = snapshot.feeds.findIndex(f => f.matches.length);
+        let polls = 0;
+        if (skewMs) await page.addInitScript(skew => { const real = Date.now, D = Date; Date.now = () => real() + skew; window.Date = class extends D { constructor(...a) { super(...(a.length ? a : [real() + skew])); } static now() { return real() + skew; } }; }, skewMs);
+        await page.unroute(() => true);
+        await page.route(url => !url.href.startsWith(base), async route => {
+            const url = route.request().url();
+            if (url.startsWith(api + '/api/domestic')) { await new Promise(r => setTimeout(r, 9200)); return route.fulfill({ status: 502, headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: '{}' }); }
+            if (!url.startsWith(api + '/api/overseas')) return route.abort();
+            polls++;
+            const now = new Date().toISOString(); // the server's (correct) clock
+            const feeds = snapshot.feeds.map((feed, i) => ({ ...feed, state: 'ok', fetchedAt: now, matches: feed.matches.map((m, j) => i === liveFeed && j === 0 ? { ...m, status: 'live', time: (30 + polls) + "'", homeScore: 0, awayScore: 0 } : m) }));
+            return route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: JSON.stringify({ ...snapshot, generatedAt: now, feeds }) });
+        });
+        await page.goto(base + '/?date=' + day + '&region=world'); await page.waitForSelector('.score-row.is-live');
+        for (let second = 0; second < 22; second++) {
+            await page.waitForTimeout(1000);
+            const state = await page.$eval('.score-row.is-live', row => ({ text: row.querySelector('.score-state').textContent, stale: row.querySelector('.score-state').classList.contains('is-stale'), meta: row.querySelector('.score-row-meta small').textContent }));
+            assert.equal(state.stale, false, 'live clock shown as stale at ' + second + 's: ' + state.text + ' / ' + state.meta);
+            assert.match(state.text, /^\d+'$/);
+        }
+        assert.ok(polls >= 4, 'overseas kept polling on its own cadence (polls=' + polls + ')');
+    };
+    await check('live clocks stay live while the domestic API is slow and failing', page => liveScenario(page, 0));
+    await check('live clocks stay live when the visitor clock is 30s fast', page => liveScenario(page, 30000));
+    await check('live clocks stay live when the visitor clock is 30s slow', page => liveScenario(page, -30000));
+
     await browser.close();
     await new Promise(resolve => server.close(resolve));
     if (failures.length) { console.error(failures.length + ' failed'); process.exit(1); }

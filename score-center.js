@@ -28,9 +28,21 @@
     const pending = new Map();
     const esc = s => String(s ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
     const clock = date => new Date(date).toLocaleTimeString('ko-KR', { timeZone: 'Asia/Seoul', hourCycle: 'h23', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    // Freshness compares provider timestamps with "now". Visitors' clocks drift (a PC 30s fast made every
+    // live match look stale), so each response tells us the server's time and we keep the difference.
+    let clockOffset = 0;
+    const localTime = value => { const t = Date.parse(value); return Number.isFinite(t) ? new Date(t + clockOffset).toISOString() : value; };
+    function learnClock(url, res, data, started) {
+        // API bodies carry generatedAt (response time); same-origin files expose the HTTP Date header.
+        // Snapshot bodies' generatedAt is the collection time, so it is not used for them.
+        const server = url.startsWith('/') ? Date.parse(res.headers.get('date')) : Date.parse(data?.generatedAt);
+        if (!Number.isFinite(server)) return;
+        const midpoint = Date.now() - (performance.now() - started) / 2;
+        if (Math.abs(midpoint - server) < 365 * 86400000) clockOffset = midpoint - server;
+    }
     async function json(url) {
         const started=performance.now();let res;
-        try{res=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout(10000)});if(!res.ok)throw new Error('HTTP '+res.status);const data=await res.json();window.SportonDiagnostics?.record(url,performance.now()-started,true,data,res.status);return data;}
+        try{res=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout(10000)});if(!res.ok)throw new Error('HTTP '+res.status);const data=await res.json();learnClock(url,res,data,started);window.SportonDiagnostics?.record(url,performance.now()-started,true,data,res.status);return data;}
         catch(error){window.SportonDiagnostics?.record(url,performance.now()-started,false,null,res?.status);throw error;}
     }
     async function domestic(date) {
@@ -53,9 +65,9 @@
                     const previous=old?.feeds.find(f=>f.id===l.id&&f.state!=='error');
                     return previous?{...previous,state:'stale'}:{...l,state:'error',matches:[],mode};
                 }
-                const age = Date.now() - Date.parse(f.fetchedAt);
+                const fetchedAt = localTime(f.fetchedAt), age = Date.now() - Date.parse(fetchedAt);
                 const state = f.state === 'error' ? 'error' : age > (mode === 'snapshot' ? 10 * 60000 : 45000) || f.state === 'stale' ? 'stale' : 'ok';
-                return { ...l, state, mode, fetchedAt: f.fetchedAt, matches: f.matches.filter(m => m.leagueId === l.id && m.rawDate === date) };
+                return { ...l, state, mode, fetchedAt, matches: f.matches.filter(m => m.leagueId === l.id && m.rawDate === date) };
             });
             memo.set(key, { at: Date.now(), feeds });
             return feeds;
@@ -100,10 +112,10 @@
                 const previous = old?.feeds.find(f => f.id === l.id && f.state !== 'error');
                 if (!f || !Array.isArray(f.matches) || !Number.isFinite(Date.parse(f.fetchedAt)) || f.state === 'error')
                     return previous ? { ...previous, state: 'stale' } : { ...l, state: 'error', mode, matches: [] };
-                const age = Date.now() - Date.parse(f.fetchedAt);
+                const fetchedAt = localTime(f.fetchedAt), age = Date.now() - Date.parse(fetchedAt);
                 const state = f.state === 'stale' || age > (mode === 'snapshot' ? 600000 : 45000) ? 'stale' : 'ok';
                 const matches = f.matches.filter(m => m.rawDate === date && m.leagueId === l.id).map(m => ({ ...m, homeTeam: KoreanNames.translateTeam(m.homeTeam), awayTeam: KoreanNames.translateTeam(m.awayTeam) }));
-                return { ...l, mode, state, fetchedAt: f.fetchedAt, matches };
+                return { ...l, mode, state, fetchedAt, matches };
             });
             memo.set(key, { at: Date.now(), feeds }); return feeds;
         })().catch(() => leagues.map(l => {
@@ -118,6 +130,10 @@
             if (region !== 'world') requests.push(domestic(date).then(fs => fs.filter(l => sport === 'all' || l.sport === sport)));
             if (region !== 'kr') requests.push(world(date, sport));
             return (await Promise.all(requests.map(async request => { const feeds=await request; onProgress?.(feeds); return feeds; }))).flat();
+        },
+        // One source on its own: a slow domestic feed must not hold back overseas scores.
+        source(target, date, sport = 'all') {
+            return target === 'kr' ? domestic(date).then(fs => fs.filter(l => sport === 'all' || l.sport === sport)) : world(date, sport);
         },
         invalidate() { for (const value of memo.values()) value.at = 0; }
     };
@@ -311,23 +327,33 @@
                         const f=data.feeds.find(f=>f.leagueId===l.id);
                         if(!f||f.state==='error'||!Array.isArray(f.matches)||!Number.isFinite(Date.parse(f.fetchedAt)))return [];
                         const matches=f.matches.filter(m=>m.leagueId===l.id&&m.rawDate===date).map(m=>target==='world'?{...m,homeTeam:KoreanNames.translateTeam(m.homeTeam),awayTeam:KoreanNames.translateTeam(m.awayTeam)}:m);
-                        return [{...l,mode:'snapshot',state:f.state,fetchedAt:f.fetchedAt,matches}];
+                        return [{...l,mode:'snapshot',state:f.state,fetchedAt:localTime(f.fetchedAt),matches}];
                     });
                     if(previews.length){const added=new Set(previews.map(f=>f.id));this.feeds=[...present.filter(f=>!added.has(f.id)),...previews];this.lastDate=date;this.render();}
                 }).catch(()=>{});
             }
         },
+        // Region/sport actually fetched: pinned matches outside the filter widen it to everything.
+        scope(date, region, sport) {
+            const pinLeagues=(window.SportonWatchboard?.getPins?.()||[]).filter(p=>p.rawDate===date).map(p=>C.LEAGUES.find(l=>l.id===p.leagueId)).filter(Boolean);
+            const includePins=pinLeagues.some(l=>(region!=='all'&&l.region!==region)||(sport!=='all'&&l.sport!==sport));
+            return includePins ? { region: 'all', sport: 'all' } : { region, sport };
+        },
+        // A failed feed keeps its last good copy (marked stale) instead of blanking the list.
+        preserveFeeds(items, date) {
+            return items.map(f=>{const previous=this.lastDate===date?this.feeds.find(p=>p.id===f.id&&p.state!=='error'):null;return f.state==='error'&&previous?{...previous,state:'stale'}:f;});
+        },
         async load(force = false) {
             const token = ++this.sequence;
             this.lastRequestAt = Date.now();
+            this.sourceAt = { kr: this.lastRequestAt, world: this.lastRequestAt };
             if (force) Scores.invalidate();
             this.busy = true; this.render();
             const date = this.date, region = this.region, sport = app.currentSport;
-            const preserve=items=>items.map(f=>{const previous=this.lastDate===date?this.feeds.find(p=>p.id===f.id&&p.state!=='error'):null;return f.state==='error'&&previous?{...previous,state:'stale'}:f;});
+            const preserve=items=>this.preserveFeeds(items,date);
             if(document.getElementById('scoreDate')&&(this.lastDate!==date||!this.feeds.length))this.preview(date,region,sport,token);
-            const pinLeagues=(window.SportonWatchboard?.getPins?.()||[]).filter(p=>p.rawDate===date).map(p=>C.LEAGUES.find(l=>l.id===p.leagueId)).filter(Boolean);
-            const includePins=pinLeagues.some(l=>(region!=='all'&&l.region!==region)||(sport!=='all'&&l.sport!==sport));
-            const feeds = await Scores.load(date, includePins?'all':region, includePins?'all':sport, partial => {
+            const scope=this.scope(date,region,sport);
+            const feeds = await Scores.load(date, scope.region, scope.sport, partial => {
                 if (token !== this.sequence) return;
                 const ids=new Set(partial.map(f=>f.id));
                 this.feeds=[...(this.lastDate===date?this.feeds.filter(f=>!ids.has(f.id)):[]),...preserve(partial)];
@@ -335,6 +361,23 @@
             });
             if (token !== this.sequence) return;
             this.feeds = preserve(feeds); this.lastDate = date; this.busy = false; this.render();
+        },
+        async refreshSource(target) {
+            const date = this.date, region = this.region, sport = app.currentSport, token = this.sequence;
+            const scope = this.scope(date, region, sport);
+            if (this.lastDate !== date || (scope.region !== 'all' && scope.region !== target)) return;
+            if (!C.LEAGUES.some(l => l.region === target && (scope.sport === 'all' || l.sport === scope.sport))) return;
+            this.sourceBusy ||= {}; this.sourceAt ||= {};
+            if (this.sourceBusy[target]) return;
+            this.sourceBusy[target] = true; this.sourceAt[target] = Date.now();
+            try {
+                const feeds = await Scores.source(target, date, scope.sport);
+                // A full load or filter change started meanwhile owns the list.
+                if (token !== this.sequence || this.date !== date || this.lastDate !== date) return;
+                const ids = new Set(feeds.map(f => f.id));
+                this.feeds = [...this.feeds.filter(f => !ids.has(f.id)), ...this.preserveFeeds(feeds, date)];
+                this.render();
+            } catch {} finally { this.sourceBusy[target] = false; }
         },
         render() {
             const container = document.getElementById('homeGamesContainer');
@@ -445,7 +488,8 @@
             const detail = document.createElement('button'); detail.className = 'score-match-button'; detail.setAttribute('aria-label', m.awayTeam + ' 대 ' + m.homeTeam + ' 경기 상세');
             const state = document.createElement('span'); state.className = 'score-state state-' + m.status;
             const isLive = m.status === 'live' && m.feedState === 'ok' && m.mode === 'poll';
-            state.textContent = isLive ? m.time : m.status === 'live' ? '마지막 기록' : C.LABELS[m.status];
+            state.textContent = m.status === 'live' ? (m.time || C.LABELS.live) : C.LABELS[m.status];
+            if (m.status === 'live' && !isLive) { state.classList.add('is-stale'); state.title = '마지막으로 확인한 경기 시간'; }
             const teams = document.createElement('span'); teams.className = 'score-team-pair';
             for (const side of ['away', 'home']) {
                 const team = document.createElement('span'); team.className = 'score-team';
@@ -466,10 +510,16 @@
     HomeDashboard.fetchAndRender = () => document.getElementById('scoreDate') ? Center.load() : Promise.resolve();
     HomeDashboard.startAutoRefresh = function () {
         this.stopAutoRefresh();
+        // Each source keeps its own cadence: live 5s, otherwise 10s, 30s while on the fallback snapshot.
         this.refreshTimer = setInterval(() => {
-            if (document.hidden || Center.busy || app.currentView !== 'home') return;
-            const active = Center.feeds.some(f => f.mode === 'poll' && f.matches.some(m => m.status === 'live'));
-            if (Date.now() - (Center.lastRequestAt || 0) >= (active ? 5000 : 10000)) Center.load();
+            if (document.hidden || app.currentView !== 'home' || Center.lastDate !== Center.date) return;
+            for (const target of ['kr', 'world']) {
+                const feeds = Center.feeds.filter(f => f.region === target);
+                const live = feeds.some(f => f.mode === 'poll' && f.matches.some(m => m.status === 'live'));
+                const fallback = feeds.length > 0 && feeds.every(f => f.mode === 'snapshot' || f.state === 'error');
+                const due = live ? 5000 : fallback ? 30000 : 10000;
+                if (Date.now() - (Center.sourceAt?.[target] || Center.lastRequestAt || 0) >= due) Center.refreshSource(target);
+            }
         }, 1000);
     };
     // Refresh age labels even while a request is pending or polling is paused.
@@ -543,7 +593,7 @@
                 if(token!==this.sequence)return;
                 if(data.leagueId!==match.leagueId||!data.match||data.matchId!==String(match.providerId||match.id))throw new Error('Detail identity mismatch');
                 if(data.match.region==='world')data.match={...data.match,homeTeam:KoreanNames.translateTeam(data.match.homeTeam),awayTeam:KoreanNames.translateTeam(data.match.awayTeam)};
-                this.data=data;
+                this.data={...data,fetchedAt:localTime(data.fetchedAt)};
             } catch {
                 if(token!==this.sequence)return;
                 this.data=this.data?{...this.data,state:'stale'}:{state:'error',match,periods:null,events:[],stats:[],fetchedAt:match.fetchedAt};
@@ -602,7 +652,7 @@
             if(token!==Detail.sequence||app.currentView!=='gameDetail')return;
             if(!data.match||data.leagueId!==league||data.matchId!==id)throw Error('Detail identity mismatch');
             if(data.match.region==='world')data.match={...data.match,homeTeam:KoreanNames.translateTeam(data.match.homeTeam),awayTeam:KoreanNames.translateTeam(data.match.awayTeam)};
-            Detail.match=data.match;Detail.data=data;Detail.busy=false;Detail.lastRequestAt=Date.now();app._prevView='home';Detail.render();
+            Detail.match=data.match;Detail.data={...data,fetchedAt:localTime(data.fetchedAt)};Detail.busy=false;Detail.lastRequestAt=Date.now();app._prevView='home';Detail.render();
         }catch{if(token===Detail.sequence&&app.currentView==='gameDetail'){app.switchView('home');Animations.showToast('상세 기록을 확인하지 못해 경기 목록으로 돌아왔습니다.','info');}}
     }
     const previousSwitchView=app.switchView.bind(app);

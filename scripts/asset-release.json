@@ -1,5 +1,5 @@
 {
-  "version": "20261129-r1",
+  "version": "20261206-r2",
   "assets": {
     "app.js": "a623bc81150059a6f1ff0581d2594bf7982e24b09825b3d3f9c332e5dd6bed21",
     "astryx-ui.css": "fc1cdba490597798038a5447968afac480a83fb9a6838ed9f7ca7febaee31528",
@@ -8,8 +8,8 @@
     "football-standings.js": "2c88ac8fbc1a0ba56a1cc5b5693851adeb33d2943c1cca59d0954340948679fa",
     "korean-names.js": "5ff721d33622dc0f9ae2f3321038ac88ad1c7a61a3da388eaf73c2d2b71f7804",
     "score-alerts.js": "a7efa3287795ddb94101135901b211ed83a01402a4de1ea9616445cfa7fd5443",
-    "score-center.css": "d4ab56b7edf79908e1e387b19401372cf73f50faa16b3a157c92386af5667bde",
-    "score-center.js": "f96d8db36d57c97dcda161889f4968327af98c96c8ea41cc1690ca8be173aa2e",
+    "score-center.css": "950e0ac1123dd9cae77732f20d34ee3eca8b6b3d6e88cb8523486d70a9c1ee65",
+    "score-center.js": "5da7f7129b4114a657fd99df366260e512defe5563fd6e7de0c89ff3e840282b",
     "score-diagnostics.js": "c48adf7e6a5050b13cae4e11c759e3a1a76827d9df2d4cf6688b77c54a2b6e2c",
     "sporton-config.js": "7dcdb3d0636ee0c33c6ace7cf0ca46b220f59b316a65120a736b65fbc5e3d3a0",
     "sports-core.js": "87415400d39b034d10cbe774da7efab44ca5aabea49dda39c5608acf3f3b1381",

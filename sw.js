@@ -1,6 +1,6 @@
 // Only the installed, versioned shell is available offline. Live data is never cached here.
-const CACHE_NAME = 'sporton-shell-v34';
-const ASSET_VERSION = '20261129-r1';
+const CACHE_NAME = 'sporton-shell-v36';
+const ASSET_VERSION = '20261206-r2';
 const SHELL = ['/index.html', ...['astryx-ui.js','astryx-ui.css','tokens.css','styles.css','sports-core.js','team-logos.js','korean-names.js','app.js','score-center.js','score-center.css','sporton-config.js','watchboard.js','watchboard.css','score-alerts.js','score-diagnostics.js','football-standings.js','football-standings.css'].map(p => '/' + p + '?v=' + ASSET_VERSION), '/manifest.json'];
 self.addEventListener('install', event => {
     event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(SHELL)).then(() => self.skipWaiting()));
