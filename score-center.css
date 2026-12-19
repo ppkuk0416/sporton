@@ -198,6 +198,9 @@ body:not(.view-home) .score-league-chips { display: none; }
 .score-follow { display: inline-block; min-height: 48px; padding: var(--ui-space-1) var(--ui-space-2); border: 1px solid var(--score-line); border-radius: 999px; background: var(--score-surface); color: var(--score-accent); font: inherit; font-size: 14px; cursor: pointer; }
 .score-follow[aria-pressed=true] { background: var(--score-accent-soft); border-color: transparent; }
 .gd-team .score-follow { display: block; margin: var(--ui-space-2) auto; }
+.gd-team-side { display: inline-flex; align-items: center; height: 24px; padding: 0 var(--ui-space-1); border: 1px solid var(--score-line); border-radius: 999px; color: var(--score-muted); font-size: 12px; font-weight: 600; }
+.gd-team-side.is-home { border-color: var(--score-selection-edge); background: var(--score-accent-soft); color: var(--score-accent); }
+.score-home-tag { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 6px; background: var(--score-accent-soft); color: var(--score-accent); font-size: 11px; font-weight: 700; line-height: 18px; vertical-align: 1px; white-space: nowrap; }
 .score-detail-table { max-width: 100%; margin-block: var(--ui-space-2); overflow-x: auto; }
 .score-detail-table table { min-width: 100%; border-collapse: collapse; font-size: 14px; }
 .score-detail-table th, .score-detail-table td { padding: var(--ui-space-2); border-bottom: 1px solid var(--score-line); text-align: center; white-space: nowrap; }

@@ -485,7 +485,7 @@
                 try { localStorage.setItem('sporton_match_favorites', JSON.stringify([...this.favorites])); } catch {}
                 this.render();
             });
-            const detail = document.createElement('button'); detail.className = 'score-match-button'; detail.setAttribute('aria-label', m.awayTeam + ' 대 ' + m.homeTeam + ' 경기 상세');
+            const detail = document.createElement('button'); detail.className = 'score-match-button'; detail.setAttribute('aria-label', '원정 ' + m.awayTeam + ' 대 홈 ' + m.homeTeam + ' 경기 상세');
             const state = document.createElement('span'); state.className = 'score-state state-' + m.status;
             const isLive = m.status === 'live' && m.feedState === 'ok' && m.mode === 'poll';
             state.textContent = m.status === 'live' ? (m.time || C.LABELS.live) : C.LABELS[m.status];
@@ -494,7 +494,10 @@
             for (const side of ['away', 'home']) {
                 const team = document.createElement('span'); team.className = 'score-team';
                 team.append(window.SportonTeamLogos.create(m, side));
-                const name = document.createElement('span'); name.textContent = m[side + 'Team']; team.append(name);
+                const name = document.createElement('span'); name.textContent = m[side + 'Team'];
+                // Rows list the away team first (left, or top on mobile), so the home side is labelled.
+                if (side === 'home') { const tag = document.createElement('span'); tag.className = 'score-home-tag'; tag.textContent = '홈'; name.append(tag); }
+                team.append(name);
                 const value = document.createElement('b'); value.textContent = m[side + 'Score'] == null ? '—' : String(m[side + 'Score']); team.append(value); teams.append(team);
             }
             const source = document.createElement('span'); source.className = 'score-row-meta';
@@ -606,7 +609,7 @@
             document.getElementById('gameDetailMeta').textContent=m.league+' · '+C.LABELS[m.status]+' · 한국 시간';
             const sb=document.getElementById('gameDetailScoreboard');sb.hidden=false;sb.replaceChildren();
             for(const side of ['away','home']) {
-                const team=el('div',null,'gd-team');team.append(window.SportonTeamLogos.create(m,side),el('span',m[side+'Team'],'gd-team-name'));
+                const team=el('div',null,'gd-team');team.append(window.SportonTeamLogos.create(m,side),el('span',m[side+'Team'],'gd-team-name'),el('span',side==='home'?'홈':'원정','gd-team-side'+(side==='home'?' is-home':'')));
                 const scorers=m.sport==='soccer'?(data.goals||[]).filter(g=>g.side===side):[];
                 if(scorers.length){const list=el('ul',null,'gd-scorers');list.setAttribute('aria-label',m[side+'Team']+' 득점');for(const g of scorers)list.append(el('li',playerName(g.player||'선수 미상')+' '+minute(g.clock)+(g.penalty?' (PK)':g.ownGoal?' (자책)':'')));team.append(list);}
                 const follow=el('button',Center.favoriteTeams.has(C.teamKey(m,side))?'♥ 관심 팀':'♡ 관심 팀','score-follow');
