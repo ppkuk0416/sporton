@@ -32,6 +32,9 @@ jobs:
       - name: Collect and distinguish a domestic outage
         id: collect
         shell: bash
+        env:
+          # Optional paid TheSportsDB key; V리그 has no secondary source without it.
+          SPORTSDB_KEY: ${{ secrets.SPORTSDB_KEY }}
         run: |
           set +e
           npm run collect

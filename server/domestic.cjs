@@ -2,6 +2,7 @@
 const core = require('../sports-core.js');
 const {inspectFeed}=require('./team-data.cjs');
 const official=require('./official.cjs');
+const sportsdb=require('./thesportsdb.cjs');
 const domestic = core.LEAGUES.filter(l => l.source === 'naver');
 const inflight = new Map();
 const cache = new Map();
@@ -17,6 +18,11 @@ function failureCode(error) {
     if (error?.name === 'TimeoutError' || error?.name === 'AbortError') return 'timeout';
     if (/형식|JSON|Invalid|제한/.test(m)) return 'invalid-payload';
     return error?.name === 'TypeError' ? 'network' : 'source-error';
+}
+// The secondary source for a league, or null when it has none (or none is configured).
+function fallbackFor(leagueId) {
+    if (official.OFFICIAL_LEAGUES.includes(leagueId)) return { source: official.SOURCES[leagueId], code: 'official', collect: official.collectOfficial };
+    return sportsdb.enabled(leagueId) ? { source: sportsdb.SOURCE, code: 'thesportsdb', collect: sportsdb.collect } : null;
 }
 async function collect(from, to, fetcher = fetch) {
     if (!core.validDate(from) || !core.validDate(to) || to < from || (Date.parse(to) - Date.parse(from)) > 7 * 86400000) throw new Error('Invalid date range (max 8 days)');
@@ -36,15 +42,16 @@ async function collect(from, to, fetcher = fetch) {
             return feed;
         } catch (error) {
             const errorCode = failureCode(error);
-            // KBL and K League fall back to the league's own schedule; the feed names that source.
-            if (official.OFFICIAL_LEAGUES.includes(league.id)) {
+            // KBL and K League use the league's own schedule, V리그 uses TheSportsDB; the feed names that source.
+            const fallback = fallbackFor(league.id);
+            if (fallback) {
                 const at = new Date().toISOString();
                 try {
-                    const feed = { leagueId: league.id, name: league.name, state: 'ok', fetchedAt: at, matches: await official.collectOfficial(league.id, from, to, fetcher), source: official.SOURCES[league.id], fallback: { from: '네이버 스포츠', errorCode } };
+                    const feed = { leagueId: league.id, name: league.name, state: 'ok', fetchedAt: at, matches: await fallback.collect(league.id, from, to, fetcher), source: fallback.source, fallback: { from: '네이버 스포츠', errorCode } };
                     if (!inspectFeed(feed, from, to).length) return feed;
-                    return { leagueId: league.id, name: league.name, state: 'error', fetchedAt, matches: [], error: '데이터 공급 연결 실패', errorCodes: [errorCode, 'official-invalid-payload'] };
+                    return { leagueId: league.id, name: league.name, state: 'error', fetchedAt, matches: [], error: '데이터 공급 연결 실패', errorCodes: [errorCode, fallback.code + '-invalid-payload'] };
                 } catch (fallbackError) {
-                    return { leagueId: league.id, name: league.name, state: 'error', fetchedAt, matches: [], error: '데이터 공급 연결 실패', errorCodes: [errorCode, 'official-' + failureCode(fallbackError)] };
+                    return { leagueId: league.id, name: league.name, state: 'error', fetchedAt, matches: [], error: '데이터 공급 연결 실패', errorCodes: [errorCode, fallback.code + '-' + failureCode(fallbackError)] };
                 }
             }
             return { leagueId: league.id, name: league.name, state: 'error', fetchedAt, matches: [], error: '데이터 공급 연결 실패', errorCodes: [errorCode] };
