@@ -33,3 +33,9 @@ test('legacy links (PWA shortcuts, sitemap, old hashes) map onto the status filt
     for (const shortcut of manifest.shortcuts) assert.match(shortcut.url, /^\/\?status=(live|myteams)$/);
     assert.doesNotMatch(require('node:fs').readFileSync('sitemap.xml', 'utf8'), /view=/);
 });
+
+test('live clocks read in Korean and unknown wording is left alone', () => {
+    for (const [sport, from, to] of [['basketball', '10:24 - 1st', '1쿼터 10:24'], ['basketball', 'End of 3rd', '3쿼터 종료'], ['basketball', '2:10 - OT', '연장 2:10'], ['basketball', '0:09.4 - 2OT', '연장2 0:09.4'], ['basketball', 'Halftime', '하프타임'],
+        ['hockey', '12:00 - 2nd', '2피리어드 12:00'], ['football', 'End of 1st Quarter', '1쿼터 종료'], ['baseball', 'Top 7th', '7회초'], ['baseball', 'Bot 9th', '9회말'], ['baseball', 'Mid 3rd', '3회초 종료'],
+        ['soccer', 'HT', '하프타임'], ['soccer', "45'+2'", "45'+2'"], ['basketball', 'Delayed', 'Delayed'], ['basketball', '진행 중', '진행 중']]) assert.equal(C.koreanClock(from, sport), to);
+});

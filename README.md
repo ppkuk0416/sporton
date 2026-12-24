@@ -67,6 +67,8 @@ SCORE_DATE=2025-05-01 node scripts/collect-domestic.cjs
 
 줄바꿈은 `.gitattributes`로 LF 고정입니다. 정규화 커밋은 `.git-blame-ignore-revs`에 있으니 `git config blame.ignoreRevsFile .git-blame-ignore-revs`를 설정하세요. 그 전에 줄바꿈과 실제 수정이 섞인 커밋은 `git blame -w`로 보면 됩니다.
 
+`claude/**` 브랜치에 푸시하면 `npm run check`와 `npm run skills:check`를 통과한 경우에만 `main`에 자동 병합됩니다. 공유 이미지(`og-image.png`)와 앱 아이콘(`icon-192.png`, `icon-512.png`)은 저장소 루트에 있으며, 페이지와 manifest가 가리키는 파일이 실제로 있고 배포되는지 테스트가 확인합니다.
+
 JS/CSS를 수정하면 `npm run release:stamp`로 `?v=` 버전을 올려야 합니다. 버전이 붙은 파일은 1년간 캐시되므로, 올리지 않으면 `npm run check`가 실패합니다. 화면 전환·뒤로가기 동작은 `npm run e2e`(브라우저 점검)로 확인합니다. 보안 정책(CSP)의 원본은 `index.html`의 meta 태그이며, 서버와 `_headers`는 이를 따르고 테스트가 일치 여부를 검사합니다.
 
 점수 서버가 프록시나 CDN 뒤에서 동작하면 `TRUST_PROXY_HOPS=1`(프록시 수)을 설정해야 방문자별 요청 제한이 프록시 주소 하나로 합쳐지지 않습니다. 보안 헤더와 CSP는 `server/server.cjs`, 정적 호스팅용 `_headers`, `index.html`의 meta 태그에 같은 정책으로 들어 있습니다.

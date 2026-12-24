@@ -29,18 +29,9 @@ window.SportonAstryx = {
             listeners.forEach(listener => listener());
         };
         sync();
-        const changeLeague = value => {
-            if (center.selectLeague) { center.selectLeague(value || ''); return; }
-            const league = core.LEAGUES.find(item => item.id === value);
-            center.leagueId = league?.id || '';
-            center.activeTeam = '';
-            center.region = league?.region || 'all';
-            app.filterSport(league?.sport || 'all');
-            center.saveLocation();
-        };
         const groups = ['soccer','basketball','baseball','volleyball','hockey','football'].map(sport => ({
             type:'section', title:({soccer:'축구',basketball:'농구',baseball:'야구',volleyball:'배구',hockey:'하키',football:'미식축구'})[sport],
-            options:[...(sport === 'soccer' && core.MAJOR_LEAGUE ? [{value:core.MAJOR_LEAGUE,label:'주요 리그 (유럽 5대 리그·챔스)'}] : []),
+            options:[...(sport === 'soccer' ? [{value:core.MAJOR_LEAGUE,label:'주요 리그 (유럽 5대 리그·챔스)'}] : []),
                 ...core.LEAGUES.filter(league => league.sport === sport).map(league => ({value:league.id,label:league.name}))]
         })).filter(group => group.options.length);
         const options = [{value:'',label:'모든 리그'}, ...groups];
@@ -55,7 +46,7 @@ window.SportonAstryx = {
         function Filters() {
             const state = useSyncExternalStore(subscribe, getSnapshot);
             return <div className="astryx-filter-fields">
-                <Selector label="리그" value={state.league} options={options} onChange={changeLeague}
+                <Selector label="리그" value={state.league} options={options} onChange={value => center.selectLeague(value || '')}
                     hasSearch searchPlaceholder="리그 이름 검색" emptySearchText="일치하는 리그가 없습니다"
                     size="lg" width="100%" presentation="adaptive" />
                 <div className="astryx-region-field"><span className="astryx-field-label" id="regionFilterLabel">지역</span>
@@ -67,7 +58,7 @@ window.SportonAstryx = {
                                 }} />)}
                     </div>
                 </div>
-                <Button label="초기화" size="lg" variant="ghost" className="astryx-filter-reset" onClick={() => changeLeague('')} />
+                <Button label="초기화" size="lg" variant="ghost" className="astryx-filter-reset" onClick={() => center.clearFilter('scope')} />
             </div>;
         }
         const compact=window.matchMedia('(max-width: 768px)');

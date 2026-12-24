@@ -10,25 +10,27 @@ const server = require('../../server/server.cjs');
     const base = 'http://127.0.0.1:' + server.address().port;
     const browser = await chromium.launch();
     const failures = [];
-    const check = async (name, run) => {
-        const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    // Scenarios are independent (own browser context each), so they run side by side.
+    const running = [];
+    const check = (name, run) => running.push((async () => {
+        const context = await browser.newContext({ viewport: { width: 390, height: 844 } }), page = await context.newPage();
         const errors = [];
         page.on('pageerror', e => errors.push(e.message));
         // Offline from providers: the app must fall back to saved snapshots.
         await page.route(url => !url.href.startsWith(base), route => route.abort());
         try { await run(page); assert.deepEqual(errors, [], 'page errors'); console.log('ok   ' + name); }
         catch (error) { failures.push(name); console.log('FAIL ' + name + '\n     ' + error.message.split('\n')[0]); }
-        finally { await page.close(); }
-    };
+        finally { await context.close(); }
+    })());
     const open = async (page, query) => { await page.goto(base + '/' + query); await page.waitForSelector('.score-row'); };
     const date = require('../../sports-core.js').shiftDate(require('../../sports-core.js').kstDate(), -1);
 
-    await check('PWA shortcut ?view=live opens the live filter', async page => {
+    check('PWA shortcut ?view=live opens the live filter', async page => {
         await open(page, '?date=' + date + '&view=live').catch(() => page.waitForSelector('.score-empty'));
         assert.equal(await page.evaluate(() => SportonCenter.status), 'live');
         assert.match(page.url(), /status=live/); assert.doesNotMatch(page.url(), /view=/);
     });
-    await check('changing league far down the list does not scroll the page', async page => {
+    check('changing league far down the list does not scroll the page', async page => {
         await open(page, '?date=' + date);
         await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
         const before = await page.evaluate(() => scrollY);
@@ -37,7 +39,7 @@ const server = require('../../server/server.cjs');
         assert.equal(await page.evaluate(() => scrollY) <= before, true);
         assert.ok(await page.evaluate(() => scrollY) > 300, 'page stayed down the list');
     });
-    await check('back from match details restores the list position', async page => {
+    check('back from match details restores the list position', async page => {
         await open(page, '?date=' + date);
         const row = page.locator('.score-match-button').nth(5);
         await row.scrollIntoViewIfNeeded();
@@ -47,7 +49,7 @@ const server = require('../../server/server.cjs');
         await page.waitForTimeout(200);
         assert.ok(Math.abs(await page.evaluate(() => scrollY) - y) < 4, 'scroll restored');
     });
-    await check('leaving details by the nav leaves no dead history entry', async page => {
+    check('leaving details by the nav leaves no dead history entry', async page => {
         await open(page, '?date=' + date);
         const length = await page.evaluate(() => history.length);
         await page.locator('.score-match-button').first().click(); await page.waitForSelector('#gameDetailSection.active');
@@ -58,7 +60,7 @@ const server = require('../../server/server.cjs');
         assert.doesNotMatch(page.url(), /match=/);
         assert.equal(await page.evaluate(() => history.length), length + 1, 'only the popped detail entry remains forward');
     });
-    await check('device back from details returns to the list and forward reopens it', async page => {
+    check('device back from details returns to the list and forward reopens it', async page => {
         await open(page, '?date=' + date);
         await page.locator('.score-match-button').first().click(); await page.waitForSelector('#gameDetailSection.active');
         await page.goBack(); await page.waitForSelector('#homeSection.active');
@@ -93,10 +95,61 @@ const server = require('../../server/server.cjs');
         }
         assert.ok(polls >= 4, 'overseas kept polling on its own cadence (polls=' + polls + ')');
     };
-    await check('live clocks stay live while the domestic API is slow and failing', page => liveScenario(page, 0));
-    await check('live clocks stay live when the visitor clock is 30s fast', page => liveScenario(page, 30000));
-    await check('live clocks stay live when the visitor clock is 30s slow', page => liveScenario(page, -30000));
+    check('live clocks stay live while the domestic API is slow and failing', page => liveScenario(page, 0));
+    check('live clocks stay live when the visitor clock is 30s fast', page => liveScenario(page, 30000));
+    check('live clocks stay live when the visitor clock is 30s slow', page => liveScenario(page, -30000));
 
+    // A live basketball match whose score, clock and records change on every poll.
+    const liveMatch = async page => {
+        const api = 'https://sporton-live-api.parkbeomkuk.chatgpt.site', today = require('../../sports-core.js').kstDate();
+        const reply = (route, body) => route.fulfill({ headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: JSON.stringify(body) });
+        let n = 0;
+        await page.route(url => !url.href.startsWith(base), route => {
+            const url = route.request().url(), now = new Date().toISOString(), points = 70 + n++;
+            const match = { id: '401000001', source: 'ESPN', leagueId: 'nba', league: 'NBA', sport: 'basketball', region: 'world', status: 'live', time: 'Q3 ' + points, rawDate: today, isoDate: today + 'T03:00Z', homeTeam: 'Boston Celtics', awayTeam: 'Miami Heat', homeTeamId: '2', awayTeamId: '14', homeScore: points, awayScore: 66, homeLogoUrl: '', awayLogoUrl: '', sourceUrl: '' };
+            if (url.startsWith(api + '/api/overseas')) return reply(route, { version: 1, from: today, generatedAt: now, feeds: [{ leagueId: 'nba', state: 'ok', fetchedAt: now, matches: [match] }] });
+            if (url.startsWith(api + '/api/detail')) return reply(route, { version: 1, leagueId: 'nba', matchId: match.id, state: 'ok', fetchedAt: now, match, periods: null, events: [], stats: [], players: [{ side: 'away', title: '선발', columns: ['PTS'], entries: [{ name: 'A', values: [String(points)] }] }] });
+            return route.abort();
+        });
+        await page.goto(base + '/?date=' + today + '&sport=basketball&region=world'); await page.waitForSelector('.score-row.is-live');
+    };
+    const focused = page => page.evaluate(() => document.activeElement.dataset.focusKey || document.activeElement.classList[0] || document.activeElement.id);
+    check('keyboard focus survives favouriting and score updates', async page => {
+        await liveMatch(page);
+        await page.focus('.score-star'); await page.keyboard.press('Enter'); await page.waitForTimeout(100);
+        assert.equal(await focused(page), 'score-star');
+        assert.equal(await page.isVisible('.score-section-heading'), false, 'a single list has no section heading');
+        const clock = await page.textContent('.score-state');
+        await page.focus('.watchboard-pin'); await page.waitForFunction(old => document.querySelector('.score-state').textContent !== old, clock);
+        assert.equal(await focused(page), 'watchboard-pin');
+    });
+    check('match details keep open records and focus while polling, and name the page', async page => {
+        await liveMatch(page);
+        await page.click('.score-match-button'); await page.waitForSelector('.score-player-group');
+        assert.equal(await focused(page), 'game-detail-match-title');
+        assert.match(await page.title(), /마이애미.*보스턴.*SPORTON/);
+        assert.match(await page.textContent('#gameDetailMeta'), /월 \d+일.*12:00 \(한국 시간\)/);
+        await page.click('.score-player-group summary'); await page.focus('[data-focus-key="follow-home"]');
+        const score = await page.textContent('.gd-score');
+        await page.waitForFunction(old => document.querySelector('.gd-score').textContent !== old, score);
+        assert.equal(await page.$eval('.score-player-group', d => d.open), true, 'opened records stay open');
+        assert.equal(await focused(page), 'follow-home');
+        await page.click('#gameDetailBack'); await page.waitForSelector('#homeSection.active'); await page.waitForTimeout(100);
+        assert.equal(await focused(page), 'score-match-button', 'focus returns to the opened match');
+    });
+    check('a league shortcut is one filter and is not remembered as a preference', async page => {
+        await page.goto(base + '/?league=eng.1'); await page.waitForSelector('[data-clear-filter=league]');
+        assert.deepEqual(await page.$$eval('.score-filter-token', n => n.map(x => x.dataset.clearFilter)), ['league']);
+        await page.goto(base + '/'); await page.waitForSelector('.score-day');
+        assert.deepEqual(await page.evaluate(() => [SportonCenter.region, app.currentSport]), ['all', 'all']);
+    });
+    check('the installed app keeps its colours offline', async page => {
+        await page.goto(base + '/'); await page.evaluate(() => navigator.serviceWorker.ready);
+        await page.reload(); await page.context().route(() => true, route => route.abort()); await page.context().setOffline(true); await page.reload();
+        assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--score-ground')), '#191D1C');
+    });
+
+    await Promise.all(running);
     await browser.close();
     await new Promise(resolve => server.close(resolve));
     if (failures.length) { console.error(failures.length + ' failed'); process.exit(1); }

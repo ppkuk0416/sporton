@@ -55,7 +55,7 @@
     const original=center.render;
     center.render=function(...args){const result=original.apply(this,args);observeFeeds();return result;};
     // Freshness can expire without a successful request or a visible list render.
-    setInterval(()=>{if(!enabled)return;if((document.hidden||app.currentView!=='home')&&!center.busy&&Date.now()-(center.lastRequestAt||0)>=5000)center.load();observeFeeds();},1000);
+    setInterval(()=>{if(!enabled)return;if(document.hidden||app.currentView!=='home')center.refreshDue();observeFeeds();},1000);
     window.addEventListener('offline',()=>{baseline=new Map();});
     window.addEventListener('pagehide',()=>{enabled=false;baseline=new Map();});
     document.addEventListener('DOMContentLoaded',mount);

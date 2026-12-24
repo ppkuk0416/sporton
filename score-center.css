@@ -1,5 +1,4 @@
 /* SPORTON chronological scoreboard. Product data and existing event handlers remain authoritative. */
-@import url("/tokens.css?v=20261126-r1");
 html, body { overflow-x: clip; scrollbar-color: var(--score-muted) var(--score-panel); }
 body { min-height: 100vh; background: var(--score-ground); color: var(--score-ink); color-scheme: dark; font-family: var(--font-body); letter-spacing: -.02em; -webkit-font-smoothing: antialiased; }
 ::selection { background: var(--score-accent); color: var(--score-on-accent); }
@@ -62,7 +61,7 @@ body.view-home .sport-tabs .sport-tab.active { color: var(--score-accent) !impor
 .score-day.is-selected b { color: var(--score-on-accent); }
 .score-day:focus-visible, .sport-tab:focus-visible { outline-offset: -3px; }
 .score-toolbar { display: grid; grid-template-columns: minmax(0,1fr) auto auto; align-items: center; gap: var(--ui-space-2); padding: 0 0 var(--ui-space-2); }
-.score-date-row, .score-date-label, .score-status-tabs, .score-region-tabs, .score-favorite-teams, .score-mobile-leagues { display: flex; align-items: center; gap: var(--ui-space-1); min-width: 0; }
+.score-date-row, .score-date-label, .score-status-tabs, .score-region-tabs, .score-favorite-teams { display: flex; align-items: center; gap: var(--ui-space-1); min-width: 0; }
 .score-date-row { width: 100%; }
 .score-date-label > svg { display: none; }
 .score-date-label input { width: 152px; min-width: 0; min-height: 48px; padding: var(--ui-space-1); border: 1px solid var(--score-field-line); border-radius: 8px; background: var(--score-surface); color: var(--score-ink); font: inherit; font-size: 14px; color-scheme: dark; }
@@ -76,7 +75,6 @@ body.view-home .sport-tabs .sport-tab.active { color: var(--score-accent) !impor
 .score-chip.active { background: var(--score-accent-soft); border-color: var(--score-selection-edge); color: var(--score-accent); }
 .score-chip:disabled { cursor: not-allowed; opacity: .65; color: var(--score-disabled-ink); background: var(--score-disabled-surface); }
 .score-chip > svg { width: 16px; height: 16px; flex-shrink: 0; }
-.score-quick-leagues { display: none; }
 .score-favorite-teams { grid-column: 1/-1; flex-wrap: wrap; }
 .score-favorite-teams:empty { display: none; }
 .score-team-filter { display: inline-flex; align-items: center; gap: var(--ui-space-1); }
@@ -95,7 +93,7 @@ body.view-home .sport-tabs .sport-tab.active { color: var(--score-accent) !impor
 .score-extra-filters summary:hover, .score-extra-filters[open] summary { background: var(--score-accent-soft); color: var(--score-accent); }
 .score-extra-content { display: flex; align-items: center; flex-wrap: wrap; gap: var(--ui-space-2); padding: var(--ui-space-2); border: 1px solid var(--score-line); border-radius: 8px; background: var(--score-surface); }
 .score-extra-filters:not([open]) .score-extra-content { display: none; }
-.score-mobile-leagues, .score-region-tabs { flex-wrap: wrap; }
+.score-region-tabs { flex-wrap: wrap; }
 .score-search { position: relative; grid-column: 1; grid-row: 1; min-width: 0; min-height: 48px; color: var(--score-muted); }
 .score-search > svg { position: absolute; top: 50%; left: var(--ui-space-2); transform: translateY(-50%); pointer-events: none; }
 .score-search input { display: block; width: 100%; min-width: 0; min-height: 48px; padding: var(--ui-space-1) var(--ui-space-2) var(--ui-space-1) var(--ui-space-6); border: 1px solid var(--score-field-line); border-radius: 8px; background: var(--score-input-surface); color: var(--score-ink); font: inherit; font-size: 14px; }
@@ -185,7 +183,7 @@ body:not(.view-home) .score-league-chips { display: none; }
 .btn-back svg { width: 20px; height: 20px; }
 .game-detail-match-title { margin: 0; font-size: 20px; line-height: 28px; font-weight: 700; }
 .game-detail-scoreboard { gap: var(--ui-space-4); padding: var(--ui-space-4); border-radius: var(--score-radius); }
-.game-detail-scoreboard[hidden], .install-bar[hidden] { display: none; }
+.game-detail-scoreboard[hidden], .install-bar[hidden], .score-section-heading[hidden] { display: none; }
 .game-detail-scoreboard { background: var(--score-surface) !important; border-color: var(--score-line) !important; }
 .game-detail-match-title, .gd-team-name { color: var(--score-ink) !important; }
 .game-detail-match-meta { color: var(--score-muted) !important; }
@@ -230,9 +228,8 @@ body:not(.view-home) .score-league-chips { display: none; }
 .score-stat-bar span:last-child { background: var(--score-comparison-secondary); }
 
 /* Toasts follow the score theme. */
-.toast { border: 1px solid var(--score-line); border-left: 4px solid var(--score-accent); background: var(--score-toast-surface); color: var(--score-ink); font-size: 14px; line-height: 20px; transition: opacity .24s ease, transform .24s ease; }
-.toast.info, .toast.success { border-left-color: var(--score-accent); }
-.toast.error { border-left-color: var(--score-error-ink); }
+.toast { border: 1px solid var(--score-line); background: var(--score-toast-surface); color: var(--score-ink); font-size: 14px; line-height: 20px; transition: opacity .24s ease, transform .24s ease; }
+.toast.error { border-color: var(--score-error-ink); }
 .toast.is-leaving { opacity: 0; transform: translateY(8px); }
 @keyframes score-spin { to { transform: rotate(360deg); } }
 .content-section.active { animation: none; }
@@ -352,3 +349,15 @@ body:not(.view-home) .score-league-chips { display: none; }
  .gd-lineups { grid-template-columns: 1fr; }
 }
 .score-detail > h3 { margin: var(--ui-space-4) 0 var(--ui-space-1); color: var(--score-ink); font-size: 16px; line-height: 24px; }
+
+/* Match header: score or kick-off time with its state underneath. */
+.gd-middle { display: grid; justify-items: center; gap: var(--ui-space-1); }
+.gd-middle .gd-score { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.gd-state { color: var(--score-muted); font-size: 14px; line-height: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.gd-state.state-live { color: var(--score-live); }
+.gd-state.state-postponed, .gd-state.state-cancelled { color: var(--score-warning-ink); }
+#gameDetailTitle:focus { outline: none; }
+.gd-team .score-follow { white-space: nowrap; display: inline-flex; align-items: center; gap: var(--ui-space-1); }
+.score-follow svg { width: 18px; height: 18px; }
+.score-follow[aria-pressed=true] svg { fill: currentColor; }
+.score-follow[aria-disabled=true] { opacity: .65; }

@@ -50,26 +50,25 @@
         const feeds=center.lastDate===center.date?center.feeds:[];
         const matches=new Map(feeds.flatMap(f=>f.matches.map(m=>[identity(m),{match:m,feed:f}])));
         const current=pins.map(p=>({pin:p,item:matches.get(identity(p))}));
-        const freshness=root.SportonCore || C;
-        const nextSignature=JSON.stringify(current.map(({pin,item})=>[pin,item?.match,item?.feed?.mode,item?freshness?.feedState(item.feed):'missing',navigator.onLine]));
+        const nextSignature=JSON.stringify(current.map(({pin,item})=>[pin,item?.match,item?.feed?.mode,item?C.feedState(item.feed):'missing',navigator.onLine]));
         if(nextSignature!==signature){
             signature=nextSignature;grid.replaceChildren();
             if(!pins.length)grid.append(element('p','watchboard-empty','목록의 ‘고정’ 버튼으로 함께 볼 경기를 선택하세요.'));
             for(const {pin,item} of current){
-                const card=element('article','watchboard-card');
-                const remove=element('button','watchboard-remove','해제');remove.type='button';remove.setAttribute('aria-label',pin.leagueId+' '+pin.rawDate+' 경기 고정 해제');remove.onclick=()=>select(pin);
-                const meta=element('div','watchboard-meta',pin.leagueId.toUpperCase()+' · '+pin.rawDate);card.append(meta,remove);
+                const card=element('article','watchboard-card'),league=C.LEAGUES.find(l=>l.id===pin.leagueId)?.name||pin.leagueId;
+                const remove=element('button','watchboard-remove','해제');remove.type='button';remove.setAttribute('aria-label',(item?item.match.awayTeam+' 대 '+item.match.homeTeam:league+' '+pin.rawDate)+' 경기 고정 해제');remove.onclick=()=>select(pin);
+                const meta=element('div','watchboard-meta',league+' · '+pin.rawDate);card.append(meta,remove);
                 if(!item){card.append(element('p','watchboard-unavailable',pin.rawDate===center.date?'경기 정보를 확인 중입니다.':'이 날짜를 선택하면 경기 점수를 확인할 수 있습니다.'));}
                 else{
                     const {match:m,feed}=item;
                     const detail=element('button','watchboard-detail');detail.type='button';detail.setAttribute('aria-label',m.awayTeam+' 대 '+m.homeTeam+' 경기 상세');detail.onclick=()=>app.showGameDetail(m);
-                    for(const side of ['away','home']){const team=element('span','watchboard-team'),name=element('span','watchboard-team-name');name.append(root.SportonTeamLogos.create(m,side),element('span','',m[side+'Team']));team.append(name,element('b','',m[side+'Score']==null?'—':String(m[side+'Score'])));detail.append(team);}
-                    const state=freshness?.feedState(feed) || feed.state;
+                    for(const side of ['away','home']){const team=element('span','watchboard-team'),name=element('span','watchboard-team-name');name.append(root.SportonTeamLogos.create(m,side),element('span','',m[side+'Team']));if(side==='home')name.append(element('span','score-home-tag','홈'));team.append(name,element('b','',m[side+'Score']==null?'—':String(m[side+'Score'])));detail.append(team);}
+                    const state=C.feedState(feed);
                     // A final result cannot change, so its fetch age is not a freshness warning.
                     const final=['finished','cancelled','postponed'].includes(m.status);
                     const fresh=final||(state==='ok'&&feed.mode==='poll'&&navigator.onLine);
                     card.classList.toggle('watchboard-stale',!fresh);
-                    const label=fresh?(m.status==='live'?m.time:(freshness?.LABELS[m.status]||m.status)):'마지막 확인 점수 · 갱신 지연';
+                    const label=(m.status==='live'?m.time:C.LABELS[m.status])+(fresh?'':' · 갱신 지연');
                     detail.append(element('span','watchboard-state',label));card.append(detail);
                     card.append(element('span','watchboard-time'));
                 }

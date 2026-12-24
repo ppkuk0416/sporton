@@ -65,6 +65,11 @@
     function safeUrl(value) {
         try { const u = new URL(value); return u.protocol === 'https:' && !u.username && !u.password ? u.href : ''; } catch { return ''; }
     }
+    // ESPN ids are numeric; Naver ids are alphanumeric. Shared by the server and the detail route.
+    function validMatchId(leagueId, id) {
+        const league = LEAGUES.find(l => l.id === leagueId);
+        return !!league && typeof id === 'string' && (league.region === 'world' ? /^\d{6,14}$/ : /^[A-Za-z0-9_-]{8,48}$/).test(id);
+    }
     function score(value) {
         if (value === null || value === undefined || value === '') return null;
         const n = Number(value);
@@ -123,6 +128,17 @@
             };
         }).filter(Boolean);
     }
+    // ESPN live clocks ("10:24 - 1st", "End of 3rd", "Top 7th") in Korean; unknown wording stays as sent.
+    function koreanClock(text, sport) {
+        const value = String(text ?? '').trim(), unit = { basketball: '쿼터', football: '쿼터', hockey: '피리어드' }[sport];
+        if (/^(HT|Halftime)$/i.test(value)) return '하프타임';
+        const inning = sport === 'baseball' && value.match(/^(Top|Mid|Middle|Bot|Bottom|End)(?: of)?(?: the)? (\d+)(?:st|nd|rd|th)$/i);
+        if (inning) return inning[2] + '회' + { t: '초', m: '초 종료', b: '말', e: '말 종료' }[inning[1][0].toLowerCase()];
+        if (!unit) return value;
+        const running = value.match(/^([\d:.]+) - (\d(?:st|nd|rd|th)|\d?OT\d?)$/i), ended = value.match(/^End(?: of)?(?: the)? (\d(?:st|nd|rd|th)|\d?OT\d?)(?: Quarter| Period)?$/i);
+        const name = part => /OT/i.test(part) ? '연장' + (part.match(/\d/)?.[0] || '') : parseInt(part, 10) + unit;
+        return running ? name(running[2]) + ' ' + running[1] : ended ? name(ended[1]) + ' 종료' : value;
+    }
     function teamKey(match, side) { return match.leagueId + ':' + (match[side + 'TeamId'] || match[side + 'Team']); }
     function feedState(feed, now = Date.now()) {
         const timestamp=Date.parse(feed.fetchedAt);
@@ -159,5 +175,5 @@
         }
         return [...groups.values()];
     }
-    return { LEAGUES, LABELS, MAJOR_LEAGUE, MAJOR_LEAGUE_IDS, isMajor, legacyRoute, majorSections, kstDate, validDate, shiftDate, safeUrl, normalizeNaver, normalizeESPN, filterMatches, teamKey, feedState, groupByStartTime };
+    return { LEAGUES, LABELS, MAJOR_LEAGUE, MAJOR_LEAGUE_IDS, isMajor, legacyRoute, majorSections, kstDate, validDate, shiftDate, safeUrl, validMatchId, normalizeNaver, normalizeESPN, koreanClock, filterMatches, teamKey, feedState, groupByStartTime };
 });

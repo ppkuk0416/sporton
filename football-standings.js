@@ -103,7 +103,7 @@ function mount(){
   finally{if(token===sequence){button.disabled=false;content.setAttribute('aria-busy','false');}}
  }
  function update(){
-  if(!container)return;const active=visible(),becameVisible=active&&!wasVisible;wasVisible=active;container.hidden=!active;if(app.currentSport==='soccer'&&app.currentView==='home')document.getElementById('standingsContainer').style.display='none';document.body.classList.toggle('football-standings-open',active&&pane==='standings');
+  if(!container)return;const active=visible(),becameVisible=active&&!wasVisible;wasVisible=active;container.hidden=!active;document.body.classList.toggle('football-standings-open',active&&pane==='standings');
   if(!active){sequence++;return;}
   const options=allowed(),preferred=center.leagueId!==lastLeagueFilter?options.find(l=>l.id===center.leagueId):null;lastLeagueFilter=center.leagueId;const next=preferred?.id||(options.some(l=>l.id===selected)?selected:options.find(l=>l.id==='eng.1')?.id||options[0]?.id);
   const changed=next!==selected;selected=next;const select=document.getElementById('footballStandingsLeague');const key=options.map(l=>l.id).join(',');if(select.dataset.key!==key){select.innerHTML=options.map(l=>'<option value="'+escape(l.id)+'">'+escape(l.name)+'</option>').join('');select.dataset.key=key;}select.value=selected;
@@ -116,7 +116,6 @@ function mount(){
  container.addEventListener('click',e=>{const tab=e.target.closest('[data-football-pane]');if(tab){const oldPane=pane;pane=tab.dataset.footballPane;update();if(pane==='standings'&&oldPane!==pane)refresh();}if(e.target.id==='footballStandingsRefresh')refresh(true);});
  container.addEventListener('keydown',e=>{if(!e.target.matches('[data-football-pane]')||!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;e.preventDefault();const tabs=[...container.querySelectorAll('[data-football-pane]')];const i=e.key==='Home'?0:e.key==='End'?tabs.length-1:(tabs.indexOf(e.target)+(e.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length;tabs[i].focus();tabs[i].click();});
  container.addEventListener('change',e=>{if(e.target.id==='footballStandingsLeague'){selected=e.target.value;document.getElementById('footballStandingsSeason').textContent='';refresh();}});
- const oldStandingsInit=StandingsService.init.bind(StandingsService);StandingsService.init=function(sport){if(sport==='soccer'&&app.currentView==='home')return;return oldStandingsInit(sport);};
  const oldRender=center.render.bind(center);center.render=function(...args){const value=oldRender(...args);update();return value;};
  const oldFilter=app.filterSport.bind(app);app.filterSport=function(...args){const value=oldFilter(...args);update();return value;};
  const oldSwitch=app.switchView.bind(app);app.switchView=function(...args){const value=oldSwitch(...args);update();if(visible()&&pane==='standings')refresh();return value;};

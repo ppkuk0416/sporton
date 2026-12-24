@@ -18,6 +18,13 @@ jobs:
           fetch-depth: 0
           token: ${{ secrets.GITHUB_TOKEN }}
 
+      # A push made with GITHUB_TOKEN starts no other workflow, so this is the only gate before production.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Test before merging
+        run: npm run check && npm run skills:check
+
       - name: Configure git
         run: |
           git config user.name "github-actions[bot]"

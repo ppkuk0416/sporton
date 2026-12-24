@@ -9,8 +9,8 @@ const { getDetail, validRequest } = require('./details.cjs');
 const ROOT = path.resolve(__dirname, '..');
 const PORT = Number(process.env.PORT || 4173);
 const allowedOrigins = new Set((process.env.ALLOWED_ORIGINS || 'https://sporton.live').split(',').map(s => s.trim()));
-const publicFiles = new Set(['astryx-ui.js', 'astryx-ui.css', 'astryx-ui.js.LEGAL.txt', 'third-party-notices.txt', 'index.html', 'app.js', 'tokens.css', 'styles.css', 'sports-core.js', 'team-logos.js', 'korean-names.js', 'data/teams/catalog.json', 'score-center.js', 'score-center.css', 'watchboard.js', 'watchboard.css', 'score-alerts.js', 'score-diagnostics.js', 'football-standings.js', 'football-standings.css', 'sporton-config.js', 'sw.js', 'manifest.json', 'privacy.html', 'robots.txt', 'sitemap.xml']);
-const mime = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.xml': 'application/xml', '.txt': 'text/plain' };
+const publicFiles = new Set(['astryx-ui.js', 'astryx-ui.css', 'astryx-ui.js.LEGAL.txt', 'third-party-notices.txt', 'index.html', 'app.js', 'tokens.css', 'styles.css', 'sports-core.js', 'team-logos.js', 'korean-names.js', 'data/teams/catalog.json', 'score-center.js', 'score-center.css', 'watchboard.js', 'watchboard.css', 'score-alerts.js', 'score-diagnostics.js', 'football-standings.js', 'football-standings.css', 'sporton-config.js', 'sw.js', 'manifest.json', 'og-image.png', 'icon-192.png', 'icon-512.png', 'privacy.html', 'robots.txt', 'sitemap.xml']);
+const mime = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.png': 'image/png', '.xml': 'application/xml', '.txt': 'text/plain' };
 const rate = new Map();
 // Number of reverse proxies in front of this server that append to X-Forwarded-For.
 // 0 (default) uses the socket address; behind one proxy/CDN set TRUST_PROXY_HOPS=1 so

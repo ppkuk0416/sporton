@@ -6,12 +6,8 @@ async function request(url,fetcher) {
     const res=await fetcher(url,{signal:AbortSignal.timeout(8000),headers:{Accept:'application/json',Referer:'https://m.sports.naver.com/'}});
     if(!res.ok)throw Error('Source '+res.status);return res.json();
 }
-function validRequest(leagueId,id) {
-    const l=C.LEAGUES.find(l=>l.id===leagueId);
-    return !!l&&typeof id==='string'&&(l.region==='world'?/^\d{6,14}$/:/^[A-Za-z0-9_-]{8,48}$/).test(id);
-}
 async function getDetail(leagueId,id,fetcher=fetch) {
-    if(!validRequest(leagueId,id))throw Error('Invalid detail request');
+    if(!C.validMatchId(leagueId,id))throw Error('Invalid detail request');
     const l=C.LEAGUES.find(l=>l.id===leagueId),key=leagueId+':'+id,old=cache.get(key);
     if(old&&Date.now()-old.at<4000)return old.value;
     if(pending.has(key))return pending.get(key);
@@ -32,4 +28,4 @@ async function getDetail(leagueId,id,fetcher=fetch) {
     })().catch(()=>old&&Date.now()-Date.parse(old.value.fetchedAt)<900000?{...old.value,state:'stale'}:{version:1,leagueId,matchId:id,state:'error',fetchedAt:null,match:null,periods:null,events:[],stats:[],error:'상세 기록 연결 실패'}).finally(()=>pending.delete(key));
     pending.set(key,task);return task;
 }
-module.exports={getDetail,validRequest};
+module.exports={getDetail,validRequest:C.validMatchId};

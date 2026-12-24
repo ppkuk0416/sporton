@@ -69,3 +69,16 @@ test('one CSP: server and _headers derive from the index.html meta policy, which
     try { assert.equal((await fetch('http://127.0.0.1:' + server.address().port + '/')).headers.get('content-security-policy'), expected); }
     finally { await new Promise(resolve => server.close(resolve)); }
 });
+
+test('every local file named by the page and manifest exists, is served and is deployed', async () => {
+    const fs = require('node:fs'), html = fs.readFileSync('index.html', 'utf8'), manifest = JSON.parse(fs.readFileSync('manifest.json', 'utf8'));
+    const files = new Set([...html.matchAll(/(?:href|src)="\/([\w.-]+)(?:\?[^"]*)?"|https:\/\/sporton\.live\/([\w-]+\.png)/g)].map(m => m[1] || m[2]).concat([...manifest.icons, ...manifest.shortcuts.flatMap(s => s.icons)].map(i => i.src.slice(1))));
+    const deploy = fs.readFileSync('.github/workflows/pages.yml', 'utf8').match(/ cp (.+) _site\//)[1].split(' ');
+    await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+    try {
+        for (const file of files) {
+            assert.ok(fs.existsSync(file), file + ' is missing'); assert.ok(deploy.includes(file), file + ' is not deployed');
+            const res = await fetch('http://127.0.0.1:' + server.address().port + '/' + file); assert.equal(res.status, 200, file); await res.body.cancel();
+        }
+    } finally { await new Promise(resolve => server.close(resolve)); }
+});
