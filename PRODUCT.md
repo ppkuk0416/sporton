@@ -13,6 +13,6 @@ Product facts and constraints:
 - The legacy community/chat, admin and Firebase code was removed on 2026-11-17. Reintroducing community features requires real authentication and database rules first.
 - Major leagues (EPL, La Liga, Bundesliga, Serie A, Ligue 1, Champions League) are listed first and filterable as a group (2026-11-18).
 - Odds/betting information is out of scope (decided 2026-11-18). Do not add bookmaker odds or betting links.
-- The user approved a structural redesign into a chronological match timeline, retaining charcoal/lime identity, team logos and the 8px grid. AI analysis was explicitly removed; archived offline engine files are not an active product feature.
+- The user approved a structural redesign into a chronological match timeline, retaining charcoal/lime identity, team logos and the 8px grid. AI analysis was explicitly removed, and its offline engine code was deleted on 2026-12-24.
 
 This captures the user's existing brief and current code, not claims of a new deployment, current upstream data or a completed security audit.
